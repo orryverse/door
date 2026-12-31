@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://s2evzfnp5k26naet7z75iihsra.srv.us; frame-src about:; base-uri 'none'; form-action 'none'">
+<title>☯</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23f2ebdc'/%3E%3Cpath d='M50 4a46 46 0 0 1 0 92 23 23 0 0 1 0-46 23 23 0 0 0 0-46' fill='%2315130f'/%3E%3Ccircle cx='50' cy='27' r='7' fill='%2315130f'/%3E%3Ccircle cx='50' cy='73' r='7' fill='%23f2ebdc'/%3E%3C/svg%3E">
+<style>
+:root { --ground: #f7f2e8; --soft: #5a5140; color-scheme: light; } :root[data-light="night"] { --ground: #15130f; --soft: #c2b7a2; color-scheme: dark; }
+html, body { height: 100%; margin: 0; overflow: hidden; background: var(--ground); color: var(--soft); font: 400 16px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+iframe { position: fixed; inset: 0; width: 100%; height: calc(100% - var(--under, 0px)); border: 0; background: var(--ground); } iframe.coming { visibility: hidden; }
+#wait { position: fixed; inset: 0; z-index: 1; background: var(--ground); display: grid; place-content: center; justify-items: center; gap: 18px; padding: 0 28px; text-align: center; } #wait svg { width: 64px; height: 64px; animation: turn 9s linear infinite; }
+#wait p { margin: 0; max-width: 30ch; min-height: 3em; text-wrap: balance; } #strip { position: fixed; z-index: 2; left: 0; right: 0; bottom: 0; padding: 9px 16px calc(9px + env(safe-area-inset-bottom)); background: var(--soft); color: var(--ground); font-size: 14px; text-align: center; text-wrap: balance; }
+[hidden] { display: none !important; } @keyframes turn { to { transform: rotate(360deg); } } @media (prefers-reduced-motion: reduce) { #wait svg { animation: none; } }
+</style>
+</head>
+<body>
+<div id="wait" hidden><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="#f2ebdc" stroke="#8a7f69" stroke-width="2"/><path d="M50 4a46 46 0 0 1 0 92 23 23 0 0 1 0-46 23 23 0 0 0 0-46" fill="#15130f"/><circle cx="50" cy="27" r="7" fill="#15130f"/><circle cx="50" cy="73" r="7" fill="#f2ebdc"/></svg><p id="say" role="status"></p></div>
+<div id="strip" role="status" hidden></div>
+<script>
+'use strict';
+const CHAT = (() => {
+  const given = new URLSearchParams(location.hash.slice(1)), heard = {}, web = 'https://web.telegram.org';
+  const theme = () => { try { return JSON.parse(given.get('tgWebAppThemeParams')) || {}; } catch (e) { return {}; } };
+  const tell = (what, data = '') => {
+    try {
+      if (window.TelegramWebviewProxy) window.TelegramWebviewProxy.postEvent(what, JSON.stringify(data));
+      else if (window.external && 'notify' in window.external) window.external.notify(JSON.stringify({ eventType: what, eventData: data }));
+      else if (window.parent !== window) window.parent.postMessage(JSON.stringify({ eventType: what, eventData: data }), web);
+    } catch (e) { }
+  };
+  const hear = (what, data) => { if (heard[what]) heard[what](data || {}); };
+  window.Telegram = { WebView: { receiveEvent: hear } }; window.TelegramGameProxy = { receiveEvent: hear }; window.TelegramGameProxy_receiveEvent = hear;
+  addEventListener('message', e => {
+    if (e.source !== window.parent || window.parent === window || e.origin !== web) return;
+    try { const m = JSON.parse(e.data); if (m.eventType === 'reload_iframe') location.reload(); else hear(m.eventType, m.eventData); } catch (x) { }
+  });
+  const isDark = p => {
+    const m = /^#(..)(..)(..)$/.exec(p.bg_color || ''); if (!m) return null;
+    const [r, g, b] = m.slice(1).map(x => parseInt(x, 16)); return Math.sqrt(.299 * r * r + .587 * g * g + .114 * b * b) < 120;
+  };
+  return {
+    start: () => new URLSearchParams(given.get('tgWebAppData') || '').get('start_param') || '',
+    proof: () => given.get('tgWebAppData') || '',
+    on: () => (given.get('tgWebAppPlatform') || '').slice(0, 12),
+    dark: () => isDark(theme()),
+    ready: () => {
+      if (window.parent !== window) tell('iframe_ready', { reload_supported: true });
+      tell('web_app_ready'); tell('web_app_expand'); tell('web_app_setup_swipe_behavior', { allow_vertical_swipe: false });
+    },
+    colors: c => { for (const k of ['header', 'background', 'bottom_bar']) tell('web_app_set_' + k + '_color', { color: c }); },
+    link: url => url.startsWith('https://t.me/') ? tell('web_app_open_tg_link', { path_full: url.slice(12) }) : tell('web_app_open_link', { url }),
+    back: yes => tell('web_app_setup_back_button', { is_visible: yes }),
+    when: say => {
+      heard.back_button_pressed = () => say('back'); heard.visibility_changed = d => say(d.is_visible ? 'awake' : 'asleep');
+      heard.theme_changed = d => { if (d.theme_params) given.set('tgWebAppThemeParams', JSON.stringify(d.theme_params)); say('theme'); };
+    }
+  };
+})();
+
+const LOCK = 'BJJ-Te7MJFRPxzJqUbq7WUZITp_2XOI5HbX3-IjgS6eqfPvVmG4B6ou6I_tIN17YxFz9oF6WYn9feYS4K9cwKiM', WAYS = 'https://s2evzfnp5k26naet7z75iihsra.srv.us'.split(' '), EVERY = 20000, $ = id => document.getElementById(id);
+const own = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { } } };
+const un64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+const glue = (...parts) => { const all = parts.map(p => new Uint8Array(p)), out = new Uint8Array(all.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of all) { out.set(p, at); at += p.length; } return out; };
+let box = null, pass = ''; try { pass = sessionStorage.getItem('pass') || ''; } catch (e) { }
+async function locked() {
+  const C = crypto.subtle, P = { name: 'ECDH', namedCurve: 'P-256' }, theirs = un64(LOCK), pair = await C.generateKey(P, false, ['deriveBits']), mine = new Uint8Array(await C.exportKey('raw', pair.publicKey));
+  const both = await C.deriveBits({ name: 'ECDH', public: await C.importKey('raw', theirs, P, false, []) }, pair.privateKey, 256), seed = await C.importKey('raw', both, 'HKDF', false, ['deriveKey']);
+  const key = (name, use) => C.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: glue(mine, theirs), info: new TextEncoder().encode(name) }, seed, { name: 'AES-GCM', length: 256 }, false, [use]);
+  return { mine, up: await key('page app up 1', 'encrypt'), down: await key('page app down 1', 'decrypt') };
+}
+async function sent(body) {
+  for (const way of WAYS) {
+    const stop = new AbortController(), late = setTimeout(() => stop.abort(), 20000);
+    try { const r = await fetch(way, { method: 'POST', body, cache: 'no-store', credentials: 'omit', signal: stop.signal }); if (r.status === 200) return new Uint8Array(await r.arrayBuffer()); if (r.status === 404) throw 'shut'; }
+    catch (e) { if (e === 'shut') throw e; } finally { clearTimeout(late); }
+  }
+  throw 'away';
+}
+async function ask(what) {
+  box = box || await locked(); const iv = crypto.getRandomValues(new Uint8Array(12)), zip = 'DecompressionStream' in window;
+  const text = new TextEncoder().encode(JSON.stringify({ ...what, zip, on: CHAT.on(), pass, proof: CHAT.proof() }));
+  const back = await sent(glue(box.mine, iv, await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, box.up, text)));
+  const plain = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: back.slice(0, 12), additionalData: iv }, box.down, back.slice(12))), n = new DataView(plain.buffer).getUint32(0);
+  const head = JSON.parse(new TextDecoder().decode(plain.slice(4, 4 + n))), rest = plain.slice(4 + n);
+  if (head.pass) { pass = head.pass; try { sessionStorage.setItem('pass', pass); } catch (e) { } }
+  if (head.words) own.set('door-words', JSON.stringify(head.words));
+  if (rest.length) head.html = head.zip ? await new Response(new Blob([rest]).stream().pipeThrough(new DecompressionStream('gzip'))).text() : new TextDecoder().decode(rest);
+  return head;
+}
+let out = [], drafts = {}, facts = {}, going = false, again = 0, said = {}, shelf = null, latest = null, putting = false;
+const ME = 'kept.' + [...crypto.getRandomValues(new Uint8Array(6))].map(b => b.toString(16).padStart(2, '0')).join('');
+const deep = (run, mode = 'readwrite') => new Promise(done => { if (!shelf) return done(null); try { const t = shelf.transaction('kept', mode, { durability: 'strict' }), r = run(t.objectStore('kept')); t.oncomplete = () => done(r); t.onerror = t.onabort = () => done(null); } catch (e) { done(null); } });
+async function put() { if (putting) return; putting = true; while (latest) { const all = latest; latest = null; await deep(s => s.put(all, ME)); } putting = false; }
+function keep() { const all = latest = { at: Date.now(), out, drafts }, text = JSON.stringify(all); own.set(ME, text); put(); return !!shelf || own.get(ME) === text; }
+async function gather() {
+  const left = new Map(), add = (k, all) => { if (all && (!left.has(k) || left.get(k).at < all.at)) left.set(k, all); };
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('kept.')) add(k, JSON.parse(localStorage.getItem(k))); } catch (e) { }
+  const r = await deep(s => [s.getAllKeys(), s.getAll()], 'readonly'), torn = new Map();
+  if (r) r[0].result.forEach((k, i) => { const x = r[1].result[i]; if (x && x.voice) { if (!heard.some(h => h.id === x.id)) heard.push({ id: x.id, data: x.data, next: 0, ext: x.ext }); } else if (x && x.bit) torn.set(x.bit, [...(torn.get(x.bit) || []), x]); else add(k, x); });
+  for (const [id, L] of torn) {
+    if (voice && voice.item.id === id) continue;
+    if (Date.now() - L[L.length - 1].at < 8000) { setTimeout(() => gather().then(() => { hand(); flush(); carry(); }), 9000); continue; }
+    const data = new Uint8Array(L.reduce((n, b) => n + b.data.length, 0)); let at = 0; for (const b of L) { data.set(b.data, at); at += b.data.length; } await finished(L[0].item, data, L.length, L[0].ext);
+  }
+  left.delete(ME); if (!left.size) return;
+  for (const all of [...left.values()].sort((a, b) => a.at - b.at)) {
+    for (const x of all.out || []) if (!out.some(y => y.id === x.id)) out.push(x);
+    for (const [k, d] of Object.entries(all.drafts || {})) if (!drafts[k] || drafts[k].at < d.at) drafts[k] = d;
+  }
+  if (!keep()) return; await deep(s => { s.put({ at: Date.now(), out, drafts }, ME); for (const k of left.keys()) s.delete(k); });
+  try { for (const k of left.keys()) localStorage.removeItem(k); } catch (e) { }
+}
+const [, WHICH, WORD] = /^([a-z]{3,9})(?:-([\w-]{1,120}))?$/.exec(CHAT.start ? CHAT.start() : '') || [], ONE = WHICH && WHICH !== 'roadmap' ? WHICH : '';
+const shelves = ONE ? Promise.resolve() : new Promise(done => { setTimeout(done, 3000); try { const r = indexedDB.open('door', 1); r.onupgradeneeded = () => r.result.createObjectStore('kept'); r.onerror = () => gather().then(done); r.onsuccess = () => { shelf = r.result; gather().then(done); }; } catch (e) { gather().then(done); } });
+let voice = null, heard = [], bringing = false;
+const TYPES = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'], PIECE = 120000;
+const voiced = (state, more) => { if (shown && shown.name === 'desk') shown.frame.contentWindow.postMessage({ to: 'voice', state, slot: voice && voice.slot, ...more }, '*'); };
+const bits = id => IDBKeyRange.bound('bit.' + id + '.', 'bit.' + id + '.~'), kindOf = r => /mp4/.test(r.mimeType) ? 'm4a' : /ogg/.test(r.mimeType) ? 'ogg' : 'webm';
+async function speak(m) {
+  if (voice) return; voice = { slot: m.slot, item: m.item, bits: [], puts: [], at: 0, drop: false, how: '' }; voiced('asks');
+  try { voice.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch (e) { voiced('no', { why: e && e.name === 'NotAllowedError' ? 1 : 2 }); voice = null; return; }
+  if (voice.drop) { voiced('off'); quiet(); return; }
+  const type = TYPES.find(t => MediaRecorder.isTypeSupported(t)) || '', r = voice.rec = new MediaRecorder(voice.stream, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 32000 });
+  r.ondataavailable = e => {
+    const v = voice; if (!v || !e.data.size) return; v.bits.push(e.data); const n = String(v.bits.length).padStart(5, '0');
+    v.puts.push(e.data.arrayBuffer().then(d => deep(s => s.put({ bit: v.item.id, item: v.item, ext: kindOf(r), at: Date.now(), data: new Uint8Array(d) }, 'bit.' + v.item.id + '.' + n))));
+  };
+  r.onstop = spoken; r.start(1000); voice.at = Date.now();
+  voice.tick = setInterval(() => { voiced('on', { seconds: Math.round((Date.now() - voice.at) / 1000) }); if (Date.now() - voice.at > 900000) r.stop(); }, 500); voiced('on', { seconds: 0 });
+}
+function quiet() { if (!voice) return; clearInterval(voice.tick); if (voice.stream) for (const t of voice.stream.getTracks()) t.stop(); voice = null; }
+async function spoken() {
+  const v = voice; if (!v) return; const seconds = Math.max(1, Math.round((Date.now() - v.at) / 1000)); clearInterval(v.tick); for (const t of v.stream.getTracks()) t.stop(); await Promise.all(v.puts);
+  if (v.drop || !v.bits.length) { await deep(s => s.delete(bits(v.item.id))); voiced('off'); voice = null; return; }
+  const item = await finished({ ...v.item, how: v.how || v.item.how }, new Uint8Array(await new Blob(v.bits).arrayBuffer()), seconds, kindOf(v.rec)); voiced('off', { item }); voice = null; hand(); flush(); carry();
+}
+async function finished(item, data, seconds, ext) {
+  const x = { ...item, kind: 'voice', words: '', seconds, ext, at: new Date().toISOString() }, h = { id: x.id, data, next: 0, ext }; if (heard.some(y => y.id === x.id) || out.some(y => y.id === x.id)) return x;
+  heard.push(h); await deep(s => s.put({ ...h, voice: true }, 'voice.' + x.id)); out.push(x); keep(); await deep(s => s.delete(bits(x.id))); return x;
+}
+function endVoice(drop, how) { if (!voice || voice.rec && voice.rec.state === 'inactive') return; voice.drop = drop || !voice.rec; voice.how = how; if (voice.rec) voice.rec.stop(); }
+async function carry() {
+  if (bringing || !heard.length || over) return; bringing = true; const h = heard[0]; let wait = 5000;
+  try {
+    const part = h.data.subarray(h.next * PIECE, (h.next + 1) * PIECE); let s = ''; for (let i = 0; i < part.length; i += 32768) s += String.fromCharCode(...part.subarray(i, i + 32768));
+    const r = await ask({ want: 'voice', id: h.id, ext: h.ext, part: h.next, of: Math.ceil(h.data.length / PIECE), data: btoa(s) }); wait = 30;
+    if (r.stored === h.next) { h.next++; if (h.next * PIECE >= h.data.length) { heard.shift(); await deep(s => s.delete('voice.' + h.id)); } } else if (r.stored === 'all') { heard.shift(); await deep(s => s.delete('voice.' + h.id)); } else wait = 5000;
+  } catch (why) { if (why === 'shut') trouble(why); }
+  bringing = false; if (heard.length) setTimeout(carry, wait);
+}
+const gone = () => { let L = []; try { L = JSON.parse(facts.marks.text).answers.filter(a => a.now); } catch (e) { } return [...new Set([...L, ...out.filter(x => x.do === 'answer')].filter(a => !a.s && a.kind !== 'emoji' && !a.task).map(a => a.key))]; };
+const piece = k => { if (!facts[k] || shown.has[k] === facts[k].stamp) return null; shown.has[k] = facts[k].stamp; return facts[k].text; };
+const hand = () => { if (shown && shown.name === 'desk') shown.frame.contentWindow.postMessage({ to: 'facts', sheets: piece('sheets'), marks: piece('marks'), out, drafts, said, got: shown.got || 0 }, '*'); };
+const know = () => ({ sheets: facts.sheets ? facts.sheets.stamp : '', marks: facts.marks ? facts.marks.stamp : '' });
+async function bring(names) { for (const n of names || []) { const r = await ask({ want: n, have: know()[n] }); if (r.html) facts[n] = { stamp: r.stamp, text: r.html }; } if ((names || []).length) hand(); }
+async function flush() {
+  if (going || !out.length || over) return; going = true; clearTimeout(again); let size = 0, moved = false;
+  const some = out.filter(x => (size += JSON.stringify(x).length * 2) < 170000 || x === out[0]).slice(0, 40);
+  try {
+    const r = await ask({ want: 'save', items: some, know: know() }), done = new Set([...r.saved, ...r.refused].map(x => x[0]));
+    for (const [id, why] of r.refused) { const x = out.find(y => y.id === id); if (x && x.draft && x.words) { drafts[x.draft] = { t: x.words, at: Date.now() }; } if (x) said[x.draft || id] = why; }
+    moved = done.size > 0; out = out.filter(x => !done.has(x.id)); keep(); await bring(r.news);
+  } catch (why) { if (why === 'shut') trouble(why); }
+  going = false; hand(); if (out.length && !over) again = setTimeout(flush, moved ? 60 : 4000);
+}
+const kept = {}, place = {}; let at = ONE ? ONE : /^(river|desk)$/.test(own.get('door-page')) ? own.get('door-page') : 'board', shown = null, coming = null, late = 0, stale = false, asking = false, then = '', asleep = false, missed = 0, since = 0, over = false;
+const night = () => own.get('door-light') || (CHAT.dark() === null ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'day') : CHAT.dark() ? 'night' : 'day');
+const dress = () => { document.documentElement.dataset.light = night(); };
+const wait = words => { $('wait').hidden = false; $('say').textContent = words || ''; };
+const WORDS = { away: 'No answer right now. This page keeps trying.', gone: 'No answer since {}. This page keeps trying.' };
+const word = k => { try { return JSON.parse(own.get('door-words'))[k] || WORDS[k]; } catch (e) { return WORDS[k]; } };
+const strip = words => { const s = $('strip'); s.hidden = !words; s.textContent = words || ''; document.documentElement.style.setProperty('--under', s.offsetHeight + 'px'); };
+function lay(name) {
+  if (coming) coming.frame.remove();
+  const frame = document.createElement('iframe'); frame.setAttribute('sandbox', 'allow-scripts'); frame.title = 'The page'; frame.className = 'coming';
+  frame.name = JSON.stringify({ light: night(), desk: true, gone: gone(), mind: own.get('door-mind-' + name) || '', word: WORD || '', ...(place[name] || {}) }); frame.srcdoc = kept[name].html; coming = { frame, name, has: {} }; document.body.append(frame);
+}
+addEventListener('message', e => {
+  const who = [coming, shown].find(x => x && x.frame.contentWindow === e.source), m = e.data; if (!who || !m) return;
+  if (m.at === 'ready' && who === coming) {
+    if (shown) shown.frame.remove(); shown = coming; coming = null; stale = false; shown.frame.className = ''; $('wait').hidden = true; if (shown.color) CHAT.colors(shown.color); if (ONE) shown.frame.focus();
+    hand(); const next = !ONE && ['board', 'desk', 'river'].find(n => !kept[n]); if (next) setTimeout(() => look(next), 1200);
+  }
+  if (m.at === 'ground') { who.color = m.color; if (who === shown) CHAT.colors(m.color); }
+  if (m.at === 'light' && /^(day|night)$/.test(m.value)) { own.set('door-light', m.value); dress(); }
+  if (m.at === 'state') { place[who.name] = { scroll: m.scroll, open: m.open, key: m.key }; who.busy = m.busy; if (who === shown) { CHAT.back(!!m.reading); if (stale && !m.busy) lay(at); } }
+  if (m.at === 'link' && /^https?:/.test(m.url)) CHAT.link(m.url);
+  if (m.at === 'mind' && typeof m.text === 'string' && m.text.length < 2000) own.set('door-mind-' + who.name, m.text);
+  if (m.at === 'more') more(who, m.have);
+  if (m.at === 'do' && m.act) { const told = said => who.frame.contentWindow && who.frame.contentWindow.postMessage({ to: 'did', mark: m.act.mark, said }, '*'); ask({ want: 'do', of: who.name, act: m.act }).then(r => told(r.did || 'no'), () => told(null)); }
+  if (m.at === 'page' && !ONE && m.name !== at && /^(board|river|desk)$/.test(m.name)) { endVoice(false, ''); at = m.name; own.set('door-page', at); if (!m.back) place[at] = { key: m.key || '' }; if (kept[at]) lay(at); else wait(); look(at); }
+  if (typeof m.n === 'number') who.got = m.n;
+  if (m.at === 'task' && typeof m.key === 'string') { const tell = task => who.frame.contentWindow && who.frame.contentWindow.postMessage({ to: 'task', key: m.key, task }, '*'); ask({ want: 'task', key: m.key }).then(r => tell(r.task || 'gone'), () => tell(null)); }
+  if (m.at === 'voice') { if (m.do === 'start' && m.item && /^[0-9a-f-]{36}$/.test(m.item.id)) speak(m); if (m.do !== 'start') endVoice(m.do === 'drop', /^(wake|multi)$/.test(m.how) ? m.how : ''); }
+  if (m.at === 'draft' && typeof m.key === 'string') { if (m.text) drafts[m.key] = { t: String(m.text), at: Date.now() }; else delete drafts[m.key]; delete said[m.key]; keep(); }
+  if (m.at === 'send' && m.item) { const x = { ...m.item, at: new Date().toISOString() }; if (!/^[0-9a-f-]{36}$/.test(x.id) || out.some(y => y.id === x.id)) return; out.push(x); if (x.draft) { delete drafts[x.draft]; delete said[x.draft]; } if (!keep()) said[x.draft || x.id] = 'full'; hand(); flush(); }
+});
+async function more(who, have) {
+  if (who.asks) return; who.asks = true; while (asleep || document.hidden) await new Promise(r => setTimeout(r, 300)); let text = null;
+  try { if (!over) text = (await ask({ want: 'more', of: who.name, have })).html || null; } catch (why) { if (why === 'shut') trouble(why); }
+  who.asks = false; if (who.frame.contentWindow) who.frame.contentWindow.postMessage({ to: 'more', text }, '*');
+}
+async function look(name) {
+  if (over) return; if (asking) { then = name; return; } asking = true; clearTimeout(late); let next = EVERY;
+  try {
+    const r = await ask({ want: name, have: kept[name] ? kept[name].stamp : '', ...(ONE ? {} : { know: know() }) }); missed = since = 0; strip(); await bring(r.news); flush(); carry();
+    if (r.none && !kept[name]) { if (!shown) wait('The page is just being drawn. One moment, please.'); next = 3000; }
+    if (r.html) { kept[name] = { stamp: r.stamp, html: r.html }; if (name === at) { if (shown && shown.name === at && shown.busy) stale = true; else lay(at); } }
+  } catch (why) { next = trouble(why); }
+  asking = false; if (then) { const n = then; then = ''; look(n); return; }
+  if (!over && !asleep && !document.hidden) late = setTimeout(() => look(at), next);
+}
+function trouble(why) {
+  if (why === 'shut' && pass) { pass = ''; try { sessionStorage.removeItem('pass'); } catch (e) { } return 50; }
+  if (why === 'shut') { over = true; if (shown) strip('This page has been open for long. Please close it and open it once more.'); else wait('This is a private page. If it is Yours, please close it and open it once more.'); return EVERY; }
+  missed++; since = since || Date.now();
+  if (!shown && missed > 1) wait(word('away'));
+  if (shown && missed > 2) strip(word('gone').replace('{}', new Date(since).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })));
+  return Math.min(EVERY, 2500 * missed);
+}
+if (CHAT.proof()) {
+  dress(); wait(); CHAT.ready(); CHAT.colors(night() === 'night' ? '#15130f' : '#f7f2e8');
+  const awake = () => { if (!asleep && !document.hidden) look(at); };
+  CHAT.when(what => {
+    if (what === 'back' && shown) shown.frame.contentWindow.postMessage({ to: 'back' }, '*');
+    if (what === 'asleep') asleep = true; if (what === 'awake') { asleep = false; awake(); }
+    if (what === 'theme' && !own.get('door-light')) { dress(); if (kept[at] && shown && !shown.busy) lay(at); }
+  });
+  document.addEventListener('visibilitychange', awake); shelves.then(() => look(at));
+}
+</script>
+</body>
+</html>
