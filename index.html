@@ -168,7 +168,7 @@ async function flush() {
   } catch (why) { if (why === 'shut') trouble(why); }
   going = false; hand(); if (out.length && !over) again = setTimeout(flush, moved ? 60 : 4000);
 }
-const kept = {}, place = {}; let at = ONE ? ONE : /^(river|desk)$/.test(own.get('door-page')) ? own.get('door-page') : 'board', shown = null, coming = null, late = 0, stale = false, asking = false, then = '', asleep = false, missed = 0, since = 0, over = false;
+const kept = {}, LED = WHICH === 'roadmap' && /^q-./.test(WORD || '') ? '?' + WORD.slice(2) : '', place = LED ? { desk: { key: LED } } : {}; let at = ONE || LED && 'desk' || (/^(river|desk)$/.test(own.get('door-page')) ? own.get('door-page') : 'board'), shown = null, coming = null, late = 0, stale = false, asking = false, then = '', asleep = false, missed = 0, since = 0, over = false;
 const night = () => own.get('door-light') || (CHAT.dark() === null ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'day') : CHAT.dark() ? 'night' : 'day');
 const dress = () => { document.documentElement.dataset.light = night(); };
 const wait = words => { $('wait').hidden = false; $('say').textContent = words || ''; };
@@ -201,9 +201,9 @@ addEventListener('message', e => {
   if (m.at === 'send' && m.item) { const x = { ...m.item, at: new Date().toISOString() }; if (!/^[0-9a-f-]{36}$/.test(x.id) || out.some(y => y.id === x.id)) return; out.push(x); if (x.draft) { delete drafts[x.draft]; delete said[x.draft]; } if (!keep()) said[x.draft || x.id] = 'full'; hand(); flush(); }
 });
 async function more(who, have) {
-  if (who.asks) return; who.asks = true; while (asleep || document.hidden) await new Promise(r => setTimeout(r, 300)); let text = null;
-  try { if (!over) text = (await ask({ want: 'more', of: who.name, have })).html || null; } catch (why) { if (why === 'shut') trouble(why); }
-  who.asks = false; if (who.frame.contentWindow) who.frame.contentWindow.postMessage({ to: 'more', text }, '*');
+  const mine = who.asks = (who.asks || 0) + 1; while (asleep || document.hidden) await new Promise(r => setTimeout(r, 300)); let text = null; if (who.asks !== mine) return;
+  try { if (!over) text = (await ask({ want: 'more', of: who.name, have })).html || null; } catch (why) { if (why === 'shut' && who.asks === mine) trouble(why); }
+  if (who.asks === mine && who.frame.contentWindow) who.frame.contentWindow.postMessage({ to: 'more', text }, '*');
 }
 async function look(name) {
   if (over) return; if (asking) { then = name; return; } asking = true; clearTimeout(late); let next = EVERY;
