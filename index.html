@@ -61,7 +61,7 @@ const CHAT = (() => {
   };
 })();
 
-const LOCK = 'BJJ-Te7MJFRPxzJqUbq7WUZITp_2XOI5HbX3-IjgS6eqfPvVmG4B6ou6I_tIN17YxFz9oF6WYn9feYS4K9cwKiM', WAYS = 'https://s2evzfnp5k26naet7z75iihsra.srv.us'.split(' '), EVERY = 20000, $ = id => document.getElementById(id);
+const LOCK = 'BJJ-Te7MJFRPxzJqUbq7WUZITp_2XOI5HbX3-IjgS6eqfPvVmG4B6ou6I_tIN17YxFz9oF6WYn9feYS4K9cwKiM', STAMP = 'f8cfbbb33591', WAYS = 'https://s2evzfnp5k26naet7z75iihsra.srv.us'.split(' '), EVERY = 20000, $ = id => document.getElementById(id);
 const own = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { } } };
 const un64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 const glue = (...parts) => { const all = parts.map(p => new Uint8Array(p)), out = new Uint8Array(all.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of all) { out.set(p, at); at += p.length; } return out; };
@@ -115,10 +115,10 @@ async function gather() {
   try { for (const k of left.keys()) localStorage.removeItem(k); } catch (e) { }
 }
 const [, WHICH, WORD] = /^([a-z]{3,9})(?:-([\w-]{1,120}))?$/.exec(CHAT.start ? CHAT.start() : '') || [], ONE = WHICH && WHICH !== 'roadmap' ? WHICH : '';
-const shelves = ONE ? Promise.resolve() : new Promise(done => { setTimeout(done, 3000); try { const r = indexedDB.open('door', 1); r.onupgradeneeded = () => r.result.createObjectStore('kept'); r.onerror = () => gather().then(done); r.onsuccess = () => { shelf = r.result; gather().then(done); }; } catch (e) { gather().then(done); } });
+const shelves = new Promise(done => { setTimeout(done, 3000); try { const r = indexedDB.open('door', 1); r.onupgradeneeded = () => r.result.createObjectStore('kept'); r.onerror = () => gather().then(done); r.onsuccess = () => { shelf = r.result; gather().then(done); }; } catch (e) { gather().then(done); } });
 let voice = null, heard = [], bringing = false;
 const TYPES = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'], PIECE = 120000;
-const voiced = (state, more) => { if (shown && shown.name === 'desk') shown.frame.contentWindow.postMessage({ to: 'voice', state, slot: voice && voice.slot, ...more }, '*'); };
+const voiced = (state, more) => { if (shown && shown.facts) shown.frame.contentWindow.postMessage({ to: 'voice', state, slot: voice && voice.slot, ...more }, '*'); };
 const bits = id => IDBKeyRange.bound('bit.' + id + '.', 'bit.' + id + '.~'), kindOf = r => /mp4/.test(r.mimeType) ? 'm4a' : /ogg/.test(r.mimeType) ? 'ogg' : 'webm';
 async function speak(m) {
   if (voice) return; voice = { slot: m.slot, item: m.item, bits: [], puts: [], at: 0, drop: false, how: '' }; voiced('asks');
@@ -155,8 +155,8 @@ async function carry() {
 }
 const gone = () => { let L = []; try { L = JSON.parse(facts.marks.text).answers.filter(a => a.now); } catch (e) { } return [...new Set([...L, ...out.filter(x => x.do === 'answer')].filter(a => !a.s && a.kind !== 'emoji' && !a.task).map(a => a.key))]; };
 const piece = k => { if (!facts[k] || shown.has[k] === facts[k].stamp) return null; shown.has[k] = facts[k].stamp; return facts[k].text; };
-const hand = () => { if (shown && shown.name === 'desk') shown.frame.contentWindow.postMessage({ to: 'facts', sheets: piece('sheets'), marks: piece('marks'), out, drafts, said, got: shown.got || 0 }, '*'); };
-const know = () => ({ sheets: facts.sheets ? facts.sheets.stamp : '', marks: facts.marks ? facts.marks.stamp : '' });
+const hand = () => { if (shown && shown.facts) shown.frame.contentWindow.postMessage({ to: 'facts', sheets: piece('sheets'), marks: piece('marks'), out, drafts, said, got: shown.got || 0 }, '*'); };
+const wants = () => !ONE ? ['sheets', 'marks'] : shown && shown.facts || [], know = () => Object.fromEntries(wants().map(n => [n, facts[n] ? facts[n].stamp : '']));
 async function bring(names) { for (const n of names || []) { const r = await ask({ want: n, have: know()[n] }); if (r.html) facts[n] = { stamp: r.stamp, text: r.html }; } if ((names || []).length) hand(); }
 async function flush() {
   if (going || !out.length || over) return; going = true; clearTimeout(again); let size = 0, moved = false;
@@ -168,7 +168,8 @@ async function flush() {
   } catch (why) { if (why === 'shut') trouble(why); }
   going = false; hand(); if (out.length && !over) again = setTimeout(flush, moved ? 60 : 4000);
 }
-const kept = {}, LED = WHICH === 'roadmap' && /^q-./.test(WORD || '') ? '?' + WORD.slice(2) : '', place = LED ? { desk: { key: LED } } : {}; let at = ONE || LED && 'desk' || (/^(river|desk)$/.test(own.get('door-page')) ? own.get('door-page') : 'board'), shown = null, coming = null, late = 0, stale = false, asking = false, then = '', asleep = false, missed = 0, since = 0, over = false;
+const LEFT = (() => { try { const x = JSON.parse(sessionStorage.getItem('door-new')); return x && Date.now() - x.at < 90000 ? x : null; } catch (e) { return null; } })();
+const kept = {}, LED = !LEFT && WHICH === 'roadmap' && /^q-./.test(WORD || '') ? '?' + WORD.slice(2) : '', place = LEFT && LEFT.place || {}; if (LED) place.desk = { key: LED }; let newer = '', idle = 0, at = ONE || LEFT && LEFT.page || LED && 'desk' || (/^(river|desk)$/.test(own.get('door-page')) ? own.get('door-page') : 'board'), shown = null, coming = null, late = 0, stale = false, asking = false, then = '', asleep = false, missed = 0, since = 0, over = false;
 const night = () => own.get('door-light') || (CHAT.dark() === null ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'day') : CHAT.dark() ? 'night' : 'day');
 const dress = () => { document.documentElement.dataset.light = night(); };
 const wait = words => { $('wait').hidden = false; $('say').textContent = words || ''; };
@@ -184,11 +185,11 @@ addEventListener('message', e => {
   const who = [coming, shown].find(x => x && x.frame.contentWindow === e.source), m = e.data; if (!who || !m) return;
   if (m.at === 'ready' && who === coming) {
     if (shown) shown.frame.remove(); shown = coming; coming = null; stale = false; shown.frame.className = ''; $('wait').hidden = true; if (shown.color) CHAT.colors(shown.color); if (ONE) shown.frame.focus();
-    hand(); const next = !ONE && ['board', 'desk', 'river'].find(n => !kept[n]); if (next) setTimeout(() => look(next), 1200);
+    shown.facts = m.facts || (shown.name === 'desk' ? ['sheets', 'marks'] : null); hand(); if (ONE && shown.facts) bring(shown.facts).catch(() => {}); const next = !ONE && ['board', 'desk', 'river'].find(n => !kept[n]); if (next) setTimeout(() => look(next), 1200);
   }
   if (m.at === 'ground') { who.color = m.color; if (who === shown) CHAT.colors(m.color); }
   if (m.at === 'light' && /^(day|night)$/.test(m.value)) { own.set('door-light', m.value); dress(); }
-  if (m.at === 'state') { place[who.name] = { scroll: m.scroll, open: m.open, key: m.key }; who.busy = m.busy; if (who === shown) { CHAT.back(!!m.reading); if (stale && !m.busy) lay(at); } }
+  if (m.at === 'state') { const now = JSON.stringify([m.scroll, m.open, m.key, m.reading, m.busy]); if (now !== who.now) { who.now = now; idle = Date.now(); } place[who.name] = { scroll: m.scroll, open: m.open, key: m.key }; who.busy = m.busy; if (who === shown) { CHAT.back(!!m.reading); if (stale && !m.busy) lay(at); } }
   if (m.at === 'link' && /^https?:/.test(m.url)) CHAT.link(m.url);
   if (m.at === 'mind' && typeof m.text === 'string' && m.text.length < 2000) own.set('door-mind-' + who.name, m.text);
   if (m.at === 'more') more(who, m.have);
@@ -208,12 +209,19 @@ async function more(who, have) {
 async function look(name) {
   if (over) return; if (asking) { then = name; return; } asking = true; clearTimeout(late); let next = EVERY;
   try {
-    const r = await ask({ want: name, have: kept[name] ? kept[name].stamp : '', ...(ONE ? {} : { know: know() }) }); missed = since = 0; strip(); await bring(r.news); flush(); carry();
+    const r = await ask({ want: name, have: kept[name] ? kept[name].stamp : '', know: know() }); newer = r.door && r.door !== STAMP ? r.door : ''; missed = since = 0; strip(); await bring(r.news); flush(); carry();
     if (r.none && !kept[name]) { if (!shown) wait('The page is just being drawn. One moment, please.'); next = 3000; }
     if (r.html) { kept[name] = { stamp: r.stamp, html: r.html }; if (name === at) { if (shown && shown.name === at && shown.busy) stale = true; else lay(at); } }
   } catch (why) { next = trouble(why); }
-  asking = false; if (then) { const n = then; then = ''; look(n); return; }
+  asking = false; if (then) { const n = then; then = ''; look(n); return; } renew();
   if (!over && !asleep && !document.hidden) late = setTimeout(() => look(at), next);
+}
+function renew() {
+  if (!newer || over || voice || going || bringing || out.length || heard.length || !shown || shown.busy || coming || Date.now() - idle < 45000) return;
+  try {
+    const was = JSON.parse(sessionStorage.getItem('door-new')) || {}; if (was.to === newer && Date.now() - was.at < 600000 || sessionStorage.getItem('pass') !== pass) return;
+    sessionStorage.setItem('door-new', JSON.stringify({ to: newer, at: Date.now(), page: at, place })); location.reload();
+  } catch (e) { }
 }
 function trouble(why) {
   if (why === 'shut' && pass) { pass = ''; try { sessionStorage.removeItem('pass'); } catch (e) { } return 50; }
@@ -224,8 +232,8 @@ function trouble(why) {
   return Math.min(EVERY, 2500 * missed);
 }
 if (CHAT.proof()) {
-  dress(); wait(); CHAT.ready(); CHAT.colors(night() === 'night' ? '#15130f' : '#f7f2e8');
-  const awake = () => { if (!asleep && !document.hidden) look(at); };
+  document.title = '☯ ' + (ONE || 'roadmap'); dress(); wait(); CHAT.ready(); CHAT.colors(night() === 'night' ? '#15130f' : '#f7f2e8');
+  const awake = () => { if (!asleep && !document.hidden) { idle = 0; look(at); } };
   CHAT.when(what => {
     if (what === 'back' && shown) shown.frame.contentWindow.postMessage({ to: 'back' }, '*');
     if (what === 'asleep') asleep = true; if (what === 'awake') { asleep = false; awake(); }
