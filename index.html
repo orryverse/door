@@ -61,7 +61,7 @@ const CHAT = (() => {
   };
 })();
 
-const LOCK = 'BJJ-Te7MJFRPxzJqUbq7WUZITp_2XOI5HbX3-IjgS6eqfPvVmG4B6ou6I_tIN17YxFz9oF6WYn9feYS4K9cwKiM', STAMP = 'f8cfbbb33591', WAYS = 'https://s2evzfnp5k26naet7z75iihsra.srv.us'.split(' '), EVERY = 20000, $ = id => document.getElementById(id);
+const LOCK = 'BJJ-Te7MJFRPxzJqUbq7WUZITp_2XOI5HbX3-IjgS6eqfPvVmG4B6ou6I_tIN17YxFz9oF6WYn9feYS4K9cwKiM', STAMP = '6442e79c9891', WAYS = 'https://s2evzfnp5k26naet7z75iihsra.srv.us'.split(' '), EVERY = 20000, $ = id => document.getElementById(id);
 const own = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { } } };
 const un64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 const glue = (...parts) => { const all = parts.map(p => new Uint8Array(p)), out = new Uint8Array(all.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of all) { out.set(p, at); at += p.length; } return out; };
@@ -121,9 +121,9 @@ const TYPES = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'], 
 const voiced = (state, more) => { if (shown && shown.facts) shown.frame.contentWindow.postMessage({ to: 'voice', state, slot: voice && voice.slot, ...more }, '*'); };
 const bits = id => IDBKeyRange.bound('bit.' + id + '.', 'bit.' + id + '.~'), kindOf = r => /mp4/.test(r.mimeType) ? 'm4a' : /ogg/.test(r.mimeType) ? 'ogg' : 'webm';
 async function speak(m) {
-  if (voice) return; voice = { slot: m.slot, item: m.item, bits: [], puts: [], at: 0, drop: false, how: '' }; voiced('asks');
+  if (voice) return; voice = { slot: m.slot, item: m.item, bits: [], puts: [], at: 0, drop: false, how: '' }; sign(); voiced('asks');
   try { voice.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
-  catch (e) { voiced('no', { why: e && e.name === 'NotAllowedError' ? 1 : 2 }); voice = null; return; }
+  catch (e) { voiced('no', { why: e && e.name === 'NotAllowedError' ? 1 : 2 }); voice = null; sign(); return; }
   if (voice.drop) { voiced('off'); quiet(); return; }
   const type = TYPES.find(t => MediaRecorder.isTypeSupported(t)) || '', r = voice.rec = new MediaRecorder(voice.stream, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 32000 });
   r.ondataavailable = e => {
@@ -133,11 +133,11 @@ async function speak(m) {
   r.onstop = spoken; r.start(1000); voice.at = Date.now();
   voice.tick = setInterval(() => { voiced('on', { seconds: Math.round((Date.now() - voice.at) / 1000) }); if (Date.now() - voice.at > 900000) r.stop(); }, 500); voiced('on', { seconds: 0 });
 }
-function quiet() { if (!voice) return; clearInterval(voice.tick); if (voice.stream) for (const t of voice.stream.getTracks()) t.stop(); voice = null; }
+function quiet() { if (!voice) return; clearInterval(voice.tick); if (voice.stream) for (const t of voice.stream.getTracks()) t.stop(); voice = null; sign(); }
 async function spoken() {
   const v = voice; if (!v) return; const seconds = Math.max(1, Math.round((Date.now() - v.at) / 1000)); clearInterval(v.tick); for (const t of v.stream.getTracks()) t.stop(); await Promise.all(v.puts);
-  if (v.drop || !v.bits.length) { await deep(s => s.delete(bits(v.item.id))); voiced('off'); voice = null; return; }
-  const item = await finished({ ...v.item, how: v.how || v.item.how }, new Uint8Array(await new Blob(v.bits).arrayBuffer()), seconds, kindOf(v.rec)); voiced('off', { item }); voice = null; hand(); flush(); carry();
+  if (v.drop || !v.bits.length) { await deep(s => s.delete(bits(v.item.id))); voiced('off'); voice = null; sign(); return; }
+  const item = await finished({ ...v.item, how: v.how || v.item.how }, new Uint8Array(await new Blob(v.bits).arrayBuffer()), seconds, kindOf(v.rec)); voiced('off', { item }); voice = null; sign(); hand(); flush(); carry();
 }
 async function finished(item, data, seconds, ext) {
   const x = { ...item, kind: 'voice', words: '', seconds, ext, at: new Date().toISOString() }, h = { id: x.id, data, next: 0, ext }; if (heard.some(y => y.id === x.id) || out.some(y => y.id === x.id)) return x;
@@ -175,6 +175,7 @@ const dress = () => { document.documentElement.dataset.light = night(); };
 const wait = words => { $('wait').hidden = false; $('say').textContent = words || ''; };
 const WORDS = { away: 'No answer right now. This page keeps trying.', gone: 'No answer since {}. This page keeps trying.' };
 const word = k => { try { return JSON.parse(own.get('door-words'))[k] || WORDS[k]; } catch (e) { return WORDS[k]; } };
+const sign = () => { const t = ['☯', ONE || 'roadmap', voice || shown && shown.busy ? '✎' : '', over ? '✕' : ''].filter(x => x).join(' '); if (document.title !== t) document.title = t; };
 const strip = words => { const s = $('strip'); s.hidden = !words; s.textContent = words || ''; document.documentElement.style.setProperty('--under', s.offsetHeight + 'px'); };
 function lay(name) {
   if (coming) coming.frame.remove();
@@ -184,12 +185,12 @@ function lay(name) {
 addEventListener('message', e => {
   const who = [coming, shown].find(x => x && x.frame.contentWindow === e.source), m = e.data; if (!who || !m) return;
   if (m.at === 'ready' && who === coming) {
-    if (shown) shown.frame.remove(); shown = coming; coming = null; stale = false; shown.frame.className = ''; $('wait').hidden = true; if (shown.color) CHAT.colors(shown.color); if (ONE) shown.frame.focus();
+    if (shown) shown.frame.remove(); shown = coming; coming = null; stale = false; shown.frame.className = ''; $('wait').hidden = true; sign(); if (shown.color) CHAT.colors(shown.color); if (ONE) shown.frame.focus();
     shown.facts = m.facts || (shown.name === 'desk' ? ['sheets', 'marks'] : null); hand(); if (ONE && shown.facts) bring(shown.facts).catch(() => {}); const next = !ONE && ['board', 'desk', 'river'].find(n => !kept[n]); if (next) setTimeout(() => look(next), 1200);
   }
   if (m.at === 'ground') { who.color = m.color; if (who === shown) CHAT.colors(m.color); }
   if (m.at === 'light' && /^(day|night)$/.test(m.value)) { own.set('door-light', m.value); dress(); }
-  if (m.at === 'state') { const now = JSON.stringify([m.scroll, m.open, m.key, m.reading, m.busy]); if (now !== who.now) { who.now = now; idle = Date.now(); } place[who.name] = { scroll: m.scroll, open: m.open, key: m.key }; who.busy = m.busy; if (who === shown) { CHAT.back(!!m.reading); if (stale && !m.busy) lay(at); } }
+  if (m.at === 'state') { const now = JSON.stringify([m.scroll, m.open, m.key, m.reading, m.busy]); if (now !== who.now) { who.now = now; idle = Date.now(); } place[who.name] = { scroll: m.scroll, open: m.open, key: m.key }; who.busy = m.busy; if (who === shown) { sign(); CHAT.back(!!m.reading); if (stale && !m.busy) lay(at); } }
   if (m.at === 'link' && /^https?:/.test(m.url)) CHAT.link(m.url);
   if (m.at === 'mind' && typeof m.text === 'string' && m.text.length < 2000) own.set('door-mind-' + who.name, m.text);
   if (m.at === 'more') more(who, m.have);
@@ -225,14 +226,14 @@ function renew() {
 }
 function trouble(why) {
   if (why === 'shut' && pass) { pass = ''; try { sessionStorage.removeItem('pass'); } catch (e) { } return 50; }
-  if (why === 'shut') { over = true; if (shown) strip('This page has been open for long. Please close it and open it once more.'); else wait('This is a private page. If it is Yours, please close it and open it once more.'); return EVERY; }
+  if (why === 'shut') { over = true; sign(); if (shown) strip('This page has been open for long. Please close it and open it once more.'); else wait('This is a private page. If it is Yours, please close it and open it once more.'); return EVERY; }
   missed++; since = since || Date.now();
   if (!shown && missed > 1) wait(word('away'));
   if (shown && missed > 2) strip(word('gone').replace('{}', new Date(since).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })));
   return Math.min(EVERY, 2500 * missed);
 }
 if (CHAT.proof()) {
-  document.title = '☯ ' + (ONE || 'roadmap'); dress(); wait(); CHAT.ready(); CHAT.colors(night() === 'night' ? '#15130f' : '#f7f2e8');
+  sign(); dress(); wait(); CHAT.ready(); CHAT.colors(night() === 'night' ? '#15130f' : '#f7f2e8');
   const awake = () => { if (!asleep && !document.hidden) { idle = 0; look(at); } };
   CHAT.when(what => {
     if (what === 'back' && shown) shown.frame.contentWindow.postMessage({ to: 'back' }, '*');
