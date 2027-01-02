@@ -54,6 +54,8 @@ const CHAT = (() => {
     colors: c => { for (const k of ['header', 'background', 'bottom_bar']) tell('web_app_set_' + k + '_color', { color: c }); },
     link: url => url.startsWith('https://t.me/') ? tell('web_app_open_tg_link', { path_full: url.slice(12) }) : tell('web_app_open_link', { url }),
     back: yes => tell('web_app_setup_back_button', { is_visible: yes }),
+    front: (bot, word) => given.get('tgWebAppPlatform') === 'tdesktop' && !!bot && (word && tell('web_app_open_tg_link', { path_full: '/' + bot + '?startapp=' + word }), true),
+    close: () => tell('web_app_close'),
     when: say => {
       heard.back_button_pressed = () => say('back'); heard.visibility_changed = d => say(d.is_visible ? 'awake' : 'asleep');
       heard.theme_changed = d => { if (d.theme_params) given.set('tgWebAppThemeParams', JSON.stringify(d.theme_params)); say('theme'); };
@@ -61,7 +63,7 @@ const CHAT = (() => {
   };
 })();
 
-const LOCK = 'BJJ-Te7MJFRPxzJqUbq7WUZITp_2XOI5HbX3-IjgS6eqfPvVmG4B6ou6I_tIN17YxFz9oF6WYn9feYS4K9cwKiM', STAMP = '6442e79c9891', WAYS = 'https://s2evzfnp5k26naet7z75iihsra.srv.us'.split(' '), EVERY = 20000, $ = id => document.getElementById(id);
+const LOCK = 'BJJ-Te7MJFRPxzJqUbq7WUZITp_2XOI5HbX3-IjgS6eqfPvVmG4B6ou6I_tIN17YxFz9oF6WYn9feYS4K9cwKiM', STAMP = 'b9ef0e672ab0', WAYS = 'https://s2evzfnp5k26naet7z75iihsra.srv.us'.split(' '), EVERY = 20000, $ = id => document.getElementById(id);
 const own = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { } } };
 const un64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 const glue = (...parts) => { const all = parts.map(p => new Uint8Array(p)), out = new Uint8Array(all.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of all) { out.set(p, at); at += p.length; } return out; };
@@ -114,8 +116,8 @@ async function gather() {
   if (!keep()) return; await deep(s => { s.put({ at: Date.now(), out, drafts }, ME); for (const k of left.keys()) s.delete(k); });
   try { for (const k of left.keys()) localStorage.removeItem(k); } catch (e) { }
 }
-const [, WHICH, WORD] = /^([a-z]{3,9})(?:-([\w-]{1,120}))?$/.exec(CHAT.start ? CHAT.start() : '') || [], ONE = WHICH && WHICH !== 'roadmap' ? WHICH : '';
-const shelves = new Promise(done => { setTimeout(done, 3000); try { const r = indexedDB.open('door', 1); r.onupgradeneeded = () => r.result.createObjectStore('kept'); r.onerror = () => gather().then(done); r.onsuccess = () => { shelf = r.result; gather().then(done); }; } catch (e) { gather().then(done); } });
+const NAMED = /^([a-z]{3,9})(?:-([\w-]{1,120}))?$/, ONCE = /-s-([0-9a-f]{8})$/, [, WHICH, WORD] = NAMED.exec(CHAT.start ? CHAT.start() : '') || [], ONE = WHICH && WHICH !== 'roadmap' ? WHICH : '';
+const shelves = () => new Promise(done => { setTimeout(done, 3000); try { const r = indexedDB.open('door', 1); r.onupgradeneeded = () => r.result.createObjectStore('kept'); r.onerror = () => gather().then(done); r.onsuccess = () => { shelf = r.result; gather().then(done); }; } catch (e) { gather().then(done); } });
 let voice = null, heard = [], bringing = false;
 const TYPES = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'], PIECE = 120000;
 const voiced = (state, more) => { if (shown && shown.facts) shown.frame.contentWindow.postMessage({ to: 'voice', state, slot: voice && voice.slot, ...more }, '*'); };
@@ -169,7 +171,7 @@ async function flush() {
   going = false; hand(); if (out.length && !over) again = setTimeout(flush, moved ? 60 : 4000);
 }
 const LEFT = (() => { try { const x = JSON.parse(sessionStorage.getItem('door-new')); return x && Date.now() - x.at < 90000 ? x : null; } catch (e) { return null; } })();
-const kept = {}, LED = !LEFT && WHICH === 'roadmap' && /^q-./.test(WORD || '') ? '?' + WORD.slice(2) : '', place = LEFT && LEFT.place || {}; if (LED) place.desk = { key: LED }; let newer = '', idle = 0, at = ONE || LEFT && LEFT.page || LED && 'desk' || (/^(river|desk)$/.test(own.get('door-page')) ? own.get('door-page') : 'board'), shown = null, coming = null, late = 0, stale = false, asking = false, then = '', asleep = false, missed = 0, since = 0, over = false;
+const kept = {}, LED = !LEFT && WHICH === 'roadmap' && /^q-./.test(WORD || '') ? '?' + WORD.slice(2) : '', place = LEFT && LEFT.place || {}; if (LED) place.desk = { key: LED }; let newer = '', idle = 0, at = ONE || LEFT && LEFT.page || LED && 'desk' || (/^(river|desk)$/.test(own.get('door-page')) ? own.get('door-page') : 'board'), shown = null, coming = null, late = 0, stale = false, asking = false, then = '', asleep = false, missed = 0, since = 0, over = false, goal = LEFT && LEFT.goal !== undefined ? LEFT.goal : WORD || '', handing = true;
 const night = () => own.get('door-light') || (CHAT.dark() === null ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'day') : CHAT.dark() ? 'night' : 'day');
 const dress = () => { document.documentElement.dataset.light = night(); };
 const wait = words => { $('wait').hidden = false; $('say').textContent = words || ''; };
@@ -180,18 +182,20 @@ const strip = words => { const s = $('strip'); s.hidden = !words; s.textContent 
 function lay(name) {
   if (coming) coming.frame.remove();
   const frame = document.createElement('iframe'); frame.setAttribute('sandbox', 'allow-scripts'); frame.title = 'The page'; frame.className = 'coming';
-  frame.name = JSON.stringify({ light: night(), desk: true, gone: gone(), mind: own.get('door-mind-' + name) || '', word: WORD || '', ...(place[name] || {}) }); frame.srcdoc = kept[name].html; coming = { frame, name, has: {} }; document.body.append(frame);
+  frame.name = JSON.stringify({ light: night(), desk: true, gone: gone(), mind: own.get('door-mind-' + name) || '', word: goal, ...(place[name] || {}) }); frame.srcdoc = kept[name].html; coming = { frame, name, has: {} }; document.body.append(frame);
 }
 addEventListener('message', e => {
   const who = [coming, shown].find(x => x && x.frame.contentWindow === e.source), m = e.data; if (!who || !m) return;
   if (m.at === 'ready' && who === coming) {
     if (shown) shown.frame.remove(); shown = coming; coming = null; stale = false; shown.frame.className = ''; $('wait').hidden = true; sign(); if (shown.color) CHAT.colors(shown.color); if (ONE) shown.frame.focus();
+    if (ONCE.test(goal)) { if (WIRE) WIRE.postMessage({ from: ME, instead: ONCE.exec(goal)[1] }); goal = goal.replace(ONCE, ''); }
     shown.facts = m.facts || (shown.name === 'desk' ? ['sheets', 'marks'] : null); hand(); if (ONE && shown.facts) bring(shown.facts).catch(() => {}); const next = !ONE && ['board', 'desk', 'river'].find(n => !kept[n]); if (next) setTimeout(() => look(next), 1200);
   }
   if (m.at === 'ground') { who.color = m.color; if (who === shown) CHAT.colors(m.color); }
   if (m.at === 'light' && /^(day|night)$/.test(m.value)) { own.set('door-light', m.value); dress(); }
   if (m.at === 'state') { const now = JSON.stringify([m.scroll, m.open, m.key, m.reading, m.busy]); if (now !== who.now) { who.now = now; idle = Date.now(); } place[who.name] = { scroll: m.scroll, open: m.open, key: m.key }; who.busy = m.busy; if (who === shown) { sign(); CHAT.back(!!m.reading); if (stale && !m.busy) lay(at); } }
-  if (m.at === 'link' && /^https?:/.test(m.url)) CHAT.link(m.url);
+  if (m.at === 'link' && /^https?:/.test(m.url)) follow(m.url);
+  if (m.at === 'led' && who === shown && taken) taken(m.how);
   if (m.at === 'mind' && typeof m.text === 'string' && m.text.length < 2000) own.set('door-mind-' + who.name, m.text);
   if (m.at === 'more') more(who, m.have);
   if (m.at === 'do' && m.act) { const told = said => who.frame.contentWindow && who.frame.contentWindow.postMessage({ to: 'did', mark: m.act.mark, said }, '*'); ask({ want: 'do', of: who.name, act: m.act }).then(r => told(r.did || 'no'), () => told(null)); }
@@ -208,7 +212,7 @@ async function more(who, have) {
   if (who.asks === mine && who.frame.contentWindow) who.frame.contentWindow.postMessage({ to: 'more', text }, '*');
 }
 async function look(name) {
-  if (over) return; if (asking) { then = name; return; } asking = true; clearTimeout(late); let next = EVERY;
+  if (over || handing) return; if (asking) { then = name; return; } asking = true; clearTimeout(late); let next = EVERY;
   try {
     const r = await ask({ want: name, have: kept[name] ? kept[name].stamp : '', know: know() }); newer = r.door && r.door !== STAMP ? r.door : ''; missed = since = 0; strip(); await bring(r.news); flush(); carry();
     if (r.none && !kept[name]) { if (!shown) wait('The page is just being drawn. One moment, please.'); next = 3000; }
@@ -221,26 +225,60 @@ function renew() {
   if (!newer || over || voice || going || bringing || out.length || heard.length || !shown || shown.busy || coming || Date.now() - idle < 45000) return;
   try {
     const was = JSON.parse(sessionStorage.getItem('door-new')) || {}; if (was.to === newer && Date.now() - was.at < 600000 || sessionStorage.getItem('pass') !== pass) return;
-    sessionStorage.setItem('door-new', JSON.stringify({ to: newer, at: Date.now(), page: at, place })); location.reload();
+    sessionStorage.setItem('door-new', JSON.stringify({ to: newer, at: Date.now(), page: at, place, goal })); location.reload();
   } catch (e) { }
 }
 function trouble(why) {
   if (why === 'shut' && pass) { pass = ''; try { sessionStorage.removeItem('pass'); } catch (e) { } return 50; }
-  if (why === 'shut') { over = true; sign(); if (shown) strip('This page has been open for long. Please close it and open it once more.'); else wait('This is a private page. If it is Yours, please close it and open it once more.'); return EVERY; }
+  if (why === 'shut') { over = true; sign(); if (free) free(); if (shown) strip('This page has been open for long. Please close it and open it once more.'); else wait('This is a private page. If it is Yours, please close it and open it once more.'); return EVERY; }
   missed++; since = since || Date.now();
   if (!shown && missed > 1) wait(word('away'));
   if (shown && missed > 2) strip(word('gone').replace('{}', new Date(since).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })));
   return Math.min(EVERY, 2500 * missed);
 }
+const KIND = ONE || 'roadmap', WIRE = (() => { try { return new BroadcastChannel('door'); } catch (e) { return null; } })(), nap = ms => new Promise(r => setTimeout(r, ms));
+let free = null, taken = null, gave = '';
+const bot = () => { try { return JSON.parse(own.get('door-words')).bot || ''; } catch (e) { return ''; } };
+function hold() { try { navigator.locks.request(['open', KIND, ME].join(' '), () => new Promise(done => { free = done; })).catch(() => {}); } catch (e) { } }
+const wired = (what, late) => new Promise(done => { const end = x => { clearTimeout(t); WIRE.removeEventListener('message', hear); done(x); }, hear = e => { if (e.data && e.data.to === ME && what in e.data) end(e.data); }, t = setTimeout(end, late, null); WIRE.addEventListener('message', hear); });
+async function handed(kind, word) {
+  if (!WIRE || !navigator.locks || !CHAT.front(bot())) return false;
+  const L = (await navigator.locks.query()).held.map(l => l.name.split(' ')).filter(n => n[0] === 'open' && n[1] === kind && n[2] !== ME), here = [], hear = e => { if (e.data && e.data.to === ME && e.data.here) here.push(e.data); };
+  WIRE.addEventListener('message', hear); WIRE.postMessage({ from: ME, who: kind }); for (const t = Date.now(); here.length < L.length && Date.now() - t < (here.length ? 400 : 3000);) await nap(20); WIRE.removeEventListener('message', hear);
+  const it = here.filter(x => x.start).sort((a, b) => b.used - a.used)[0]; if (!it) return false;
+  const led = wired('led', 9000); WIRE.postMessage({ to: it.from, from: ME, lead: word }); if (!((await led) || {}).led) return false;
+  const up = wired('up', 3000); CHAT.front(bot(), it.start); return !!await up;
+}
+async function lead(word) {
+  if (over) return false; if (KIND === 'roadmap' ? !/^q-./.test(word) : !word) return true; const key = '?' + word.slice(2), t = Date.now(); if (KIND !== 'roadmap') goal = word;
+  if (!shown && !coming) { if (KIND === 'roadmap') { at = 'desk'; place.desk = { key }; } look(at); return true; }
+  while (!shown && Date.now() - t < 5000) await nap(30); if (!shown) return false;
+  if (KIND === 'roadmap' && shown.name !== 'desk') { await catchUp().catch(() => {}); if (!kept.desk) return false; at = 'desk'; place.desk = { key }; lay(at); while ((shown.name !== 'desk' || coming) && Date.now() - t < 8000) await nap(30); return shown.name === 'desk'; }
+  const go = sure => new Promise(done => { taken = done; shown.frame.contentWindow.postMessage({ to: 'lead', word, sure }, '*'); setTimeout(done, 3000, ''); });
+  let how = await go(false); if (how === 'unknown') { await catchUp().catch(() => {}); how = await go(true); } return how === 'there' || how === 'writes';
+}
+async function catchUp() { const r = await ask({ want: 'desk', have: kept.desk ? kept.desk.stamp : '', know: know() }); if (r.html && !kept.desk) kept.desk = { stamp: r.stamp, html: r.html }; await bring(r.news); }
+if (WIRE) WIRE.addEventListener('message', async e => {
+  const m = e.data, idles = () => !voice && !(shown && shown.busy), tell = x => WIRE.postMessage({ to: m.from, from: ME, ...x }); if (!m || m.from === ME || handing) return;
+  if (m.who === KIND) { if (!over) tell({ here: true, used: idle, start: CHAT.start() }); else if (idles()) CHAT.close(); }
+  if (m.instead && m.instead === gave && idles()) CHAT.close();
+  if (m.to === ME && typeof m.lead === 'string') { const yes = await lead(m.lead).catch(() => false), t = Date.now(); tell({ led: yes }); while (yes && Date.now() - t < 4000) { if (document.hasFocus()) { tell({ up: true }); return; } await nap(30); } }
+});
+async function follow(url) {
+  const [, to, word] = /^https:\/\/t\.me\/(\w+)\?startapp=([\w-]+)$/.exec(url) || [], once = ONCE.exec(word || ''), [, kind, rest] = NAMED.exec(word || '') || [];
+  if (once) gave = once[1]; else if (kind && to === bot() && await (kind === KIND ? lead(rest || '') : handed(kind, rest || '')).catch(() => false)) return; CHAT.link(url);
+}
 if (CHAT.proof()) {
-  sign(); dress(); wait(); CHAT.ready(); CHAT.colors(night() === 'night' ? '#15130f' : '#f7f2e8');
+  dress(); wait(); CHAT.ready(); CHAT.colors(night() === 'night' ? '#15130f' : '#f7f2e8');
   const awake = () => { if (!asleep && !document.hidden) { idle = 0; look(at); } };
   CHAT.when(what => {
     if (what === 'back' && shown) shown.frame.contentWindow.postMessage({ to: 'back' }, '*');
     if (what === 'asleep') asleep = true; if (what === 'awake') { asleep = false; awake(); }
     if (what === 'theme' && !own.get('door-light')) { dress(); if (kept[at] && shown && !shown.busy) lay(at); }
   });
-  document.addEventListener('visibilitychange', awake); shelves.then(() => look(at));
+  document.addEventListener('visibilitychange', awake);
+  const begins = () => { handing = false; hold(); sign(); shelves().then(() => look(at)); };
+  if (pass || LEFT || ONCE.test(goal)) begins(); else handed(KIND, goal).catch(() => false).then(yes => { if (yes) CHAT.close(); else begins(); });
 }
 </script>
 </body>
